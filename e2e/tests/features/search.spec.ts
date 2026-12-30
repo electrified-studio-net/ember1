@@ -216,20 +216,22 @@ test.describe("Recent searches", () => {
     await expect(ada.page).toHaveURL(searchAddress(eel));
     await ada.page.getByRole("link", { name: "Exit search" }).click();
 
-    // They come as the page is told of what's typed, before the field hears of it.
+    // They come as the page is told of what's typed, before the field hears of it, so nothing's typed until
+    // the page has them and is listening for it.
     await ada.page.evaluate(() => {
       const send = window.fetch;
       window.fetch = async (input, init) => {
         const answer = await send(input, init);
         if (input !== "/api/searches?q=") return answer;
         const results: unknown = await answer.json();
-        await new Promise<void>((resolve) => window.addEventListener("input", () => resolve(), { capture: true, once: true }));
+        const typed = new Promise<void>((resolve) => window.addEventListener("input", () => resolve(), { capture: true, once: true }));
+        Object.assign(window, { holdingRecents: true });
+        await typed;
         return Object.assign(new Response(), { json: async () => results });
       };
     });
-    const loaded = ada.page.waitForResponse((response) => response.url().endsWith("/api/searches?q="));
     await barSearch(ada.page).click();
-    await (await loaded).finished();
+    await expect.poll(() => ada.page.evaluate(() => "holdingRecents" in window)).toBe(true);
     await field(ada.page).fill("eel");
     await expect(box(ada.page).getByRole("option", { name: eel })).toBeVisible();
     await expect(field(ada.page)).toHaveValue("eel");
