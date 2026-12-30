@@ -1,6 +1,7 @@
+
 // Campfire's service worker (app/views/pwa/service_worker.js): it shows each push as a notification,
 // sets the app's badge to the push's count, and opens the push's page when its notification is clicked.
-// Everything below this comment is Campfire's, byte for byte.
+// Modified for Ember incoming call notifications.
 
 self.addEventListener("push", async (event) => {
   const data = await event.data.json()
@@ -8,6 +9,20 @@ self.addEventListener("push", async (event) => {
 })
 
 async function showNotification({ title, options }) {
+  if (options.data?.hang === true) {
+    options = {
+      ...options,
+      tag: `ember-call:${options.data.path}`,
+      requireInteraction: true,
+      silent: false,
+      renotify: true,
+      vibrate: [500, 200, 500, 200, 500],
+      actions: [
+        { action: "open", title: "Open call" }
+      ]
+    }
+  }
+
   return self.registration.showNotification(title, options)
 }
 
@@ -32,3 +47,10 @@ async function openURL(url) {
     await self.clients.openWindow(url)
   }
 }
+
+
+
+
+
+
+
